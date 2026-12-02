@@ -1,0 +1,92 @@
+{
+  "raw_cuad": {
+    "contracts": 510,
+    "questions": 20910,
+    "unanswered_questions": 14208,
+    "answer_spans": 13823
+  },
+  "processed": {
+    "total_clauses": 8157,
+    "total_contracts": 485,
+    "real_clauses": 8097,
+    "synthetic_clauses": 60,
+    "real_contracts": 473,
+    "synthetic_contracts": 12,
+    "distinct_original_labels": 37
+  },
+  "class_distribution": {
+    "Other": 6737,
+    "Liability": 701,
+    "Termination": 659,
+    "Indemnification": 60
+  },
+  "class_distribution_percent": {
+    "Other": 82.59,
+    "Liability": 8.59,
+    "Termination": 8.08,
+    "Indemnification": 0.74
+  },
+  "clause_length_words": {
+    "min": 5,
+    "max": 479,
+    "mean": 54.6,
+    "median": 43,
+    "p90": 101
+  },
+  "data_quality": {
+    "missing_values_total": 0,
+    "duplicate_clause_ids": 0,
+    "duplicate_clause_texts": 0
+  },
+  "splits": {
+    "train": {
+      "clauses": 5759,
+      "contracts": 349,
+      "percent": 70.6
+    },
+    "val": {
+      "clauses": 1276,
+      "contracts": 71,
+      "percent": 15.6
+    },
+    "test": {
+      "clauses": 1122,
+      "contracts": 65,
+      "percent": 13.8
+    }
+  },
+  "build_report": {
+    "raw_cuad": {
+      "contracts": 510,
+      "questions": 20910,
+      "unanswered_questions": 14208,
+      "answer_spans": 13823
+    },
+    "real_clauses_after_mapping": 9358,
+    "real_clauses_after_length_filter": 9310,
+    "real_dropped_as_short_or_empty": 48,
+    "synthetic_clauses": 60,
+    "duplicates_removed": 1213,
+    "final_rows": 8157,
+    "validation": {
+      "rows": 8157,
+      "contracts": 485,
+      "class_counts": {
+        "Other": 6737,
+        "Liability": 701,
+        "Termination": 659,
+        "Indemnification": 60
+      },
+      "synthetic_rows": 60,
+      "real_rows": 8097,
+      "duplicate_texts": 0,
+      "missing_values": 0
+    },
+    "leakage_check": {
+      "contracts_in_multiple_splits": 0,
+      "texts_in_multiple_splits": 0,
+      "checked_rows": 8157,
+      "checked_contracts": 485
+    }
+  }
+}

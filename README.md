@@ -4,7 +4,7 @@
 
 Assignment: Project #12 — Legal Contract Clause & Risk Auditor
 Category: Retrieval-Augmented Generation (RAG) and Information Extraction
-Version: 0.2.0 (Phase 1 — project initialisation complete)
+Version: 0.3.0 (Phase 2 — dataset collection and preparation complete)
 
 ---
 
@@ -82,14 +82,31 @@ LegalGuard_AI_Starter/
 │   ├── extraction.py           # PDF/TXT reading + clause segmentation
 │   ├── classifier.py           # TF-IDF + cosine similarity clause classifier
 │   ├── risk.py                 # Rule-based risk assessment
-│   └── auditor.py              # Pipeline orchestration (public entry point)
+│   ├── auditor.py              # Pipeline orchestration (public entry point)
+│   └── dataset/                # Phase 2: dataset preparation
+│       ├── cuad.py             # Download + parse CUAD v1
+│       ├── mapping.py          # CUAD's 41 categories -> our 4
+│       ├── preprocessing.py    # Cleaning, dedup, missing values, validation
+│       ├── synthetic.py        # Hand-written indemnification examples
+│       ├── splits.py           # Contract-level split + leakage checks
+│       ├── eda.py              # Statistics and report figures
+│       └── build.py            # The end-to-end build pipeline
+├── scripts/
+│   └── prepare_dataset.py      # CLI: build the dataset
 ├── data/
+│   ├── raw/                    # CUAD download (git-ignored, ~40 MB)
+│   ├── processed/              # Generated CSVs (git-ignored, reproducible)
 │   ├── samples/
-│   │   └── sample_contract.txt # Fictional contract for demos and tests
+│   │   ├── sample_contract.txt # Fictional contract for demos and tests
+│   │   └── dataset_preview.csv # 20-row preview of the processed format
 │   └── uploads/                # User uploads (git-ignored, never committed)
 ├── tests/
-│   └── test_auditor.py         # Functional test suite
-├── docs/                       # Reports and diagrams (added in later phases)
+│   ├── test_auditor.py         # Phase 1 analysis tests
+│   └── test_dataset.py         # Phase 2 dataset pipeline tests
+├── docs/
+│   ├── dataset_documentation.md  # Sources, licences, mapping, limitations
+│   ├── dataset_statistics.json   # Generated statistics
+│   └── figures/                  # Generated charts for report/slides
 ├── requirements.txt            # Runtime dependencies
 ├── requirements-dev.txt        # Runtime + testing dependencies
 ├── pyproject.toml              # Project metadata and pytest configuration
@@ -134,12 +151,18 @@ exactly why a clause was flagged, which a black-box model cannot offer.
 ## Testing
 
 ```bat
-python -m pytest          # run everything
-python -m pytest -q       # quiet output
+python -m pytest                       # run everything
+python -m pytest tests/test_dataset.py # dataset pipeline only
 ```
 
-The suite covers the end-to-end pipeline on the fictional contract, each risk
-rule, the classifier's accept/reject behaviour, and clause segmentation.
+`test_auditor.py` covers the end-to-end analysis pipeline on the fictional
+contract, each risk rule, the classifier's accept/reject behaviour, and clause
+segmentation.
+
+`test_dataset.py` covers text cleaning (including that negation, money and
+notice periods survive), category mapping, deduplication, missing values,
+validation, and the contract-level split and leakage checks. Tests that need
+the built dataset skip automatically if it has not been generated yet.
 
 > These are **functional tests**, not a model evaluation. They confirm the code
 > behaves as documented. No accuracy, precision or recall figure can be derived
@@ -152,13 +175,40 @@ rule, the classifier's accept/reject behaviour, and clause segmentation.
 | Phase | Goal | Status |
 |------:|------|--------|
 | 1 | Project initialisation, structure, environment, tests | ✅ Complete |
-| 2 | Improved PDF handling and clause segmentation | ⬜ Not started |
+| 2 | Dataset collection and preparation (CUAD v1) | ✅ Complete |
 | 3 | Plotly visualisations and downloadable reports | ⬜ Not started |
 | 4 | Semantic models (Sentence Transformers / LegalBERT) | ⬜ Not started |
-| 5 | Evaluation on labelled public clauses (precision/recall/F1) | ⬜ Not started |
+| 5 | Evaluation on the test split (precision/recall/F1) | ⬜ Not started |
 | 6 | Azure deployment | ⬜ Not started — **requires approval** |
 
-Nothing has been deployed to any cloud provider.
+No model has been trained yet, and nothing has been deployed to any cloud
+provider.
+
+---
+
+## Dataset (Phase 2)
+
+The project uses the **Contract Understanding Atticus Dataset (CUAD v1)** —
+510 real commercial contracts annotated by lawyers, licensed **CC BY 4.0**.
+
+```bat
+:: Download CUAD (~40 MB) and build the processed dataset
+python scripts/prepare_dataset.py --download
+```
+
+This produces 8,157 clauses across 485 contracts, split 70/15/15 **by
+contract** to prevent data leakage.
+
+> CUAD has **no indemnification category**. The 60 indemnification examples are
+> fictional, written for this assignment, flagged `is_synthetic=True`, and kept
+> out of the real validation and test sets.
+
+Full details, licences and limitations: [docs/dataset_documentation.md](docs/dataset_documentation.md).
+
+### Attribution
+
+> Contract Understanding Atticus Dataset (CUAD) v1 — The Atticus Project,
+> licensed under CC BY 4.0. <https://www.atticusprojectai.org/cuad>
 
 ---
 

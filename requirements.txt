@@ -16,8 +16,16 @@ scikit-learn>=1.5,<2
 # Tabular handling of the audit findings
 pandas>=2.1,<4
 
-# Interactive charts (used from Phase 3 onwards)
+# Interactive charts for the Streamlit app (used from Phase 3 onwards)
 plotly>=5.20,<7
+
+# Static PNG charts for the academic report and presentation (Phase 2).
+# Used instead of Plotly for file export: Plotly 6 needs Kaleido + Chrome to
+# write a PNG, while matplotlib writes one directly.
+matplotlib>=3.8,<4
+
+# Downloading the CUAD dataset (Phase 2)
+requests>=2.31,<3
 
 # NOTE: sentence-transformers / LegalBERT are intentionally NOT installed yet.
 # They pull in PyTorch (~2 GB) and belong to the Phase 4 "advanced NLP" step.

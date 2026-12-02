@@ -50,7 +50,21 @@ data/uploads/*
 data/output/
 *.generated.pdf
 
-# Only the fictional sample contracts in data/samples/ are tracked.
+# --------------------------------------------------------------------------
+# Datasets (Phase 2)
+# --------------------------------------------------------------------------
+# Raw CUAD download (~40 MB) - reproduce with:
+#   python scripts/prepare_dataset.py --download
+data/raw/*
+!data/raw/.gitkeep
+
+# Processed CSVs are fully reproducible from the raw file, so they are not
+# committed either. The small preview in data/samples/ documents the format.
+data/processed/*
+!data/processed/.gitkeep
+
+# Only the fictional sample contracts and the dataset preview in
+# data/samples/ are tracked.
 
 # --------------------------------------------------------------------------
 # Logs and temporary files

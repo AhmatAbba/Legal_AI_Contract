@@ -1,0 +1,4 @@
+split,clauses,contracts,percent,Indemnification,Liability,Other,Termination
+train,5759,349,70.6,45,500,4738,476
+val,1276,71,15.6,10,86,1067,113
+test,1122,65,13.8,5,115,932,70
