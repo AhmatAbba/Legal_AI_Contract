@@ -4,7 +4,7 @@
 
 Assignment: Project #12 — Legal Contract Clause & Risk Auditor
 Category: Retrieval-Augmented Generation (RAG) and Information Extraction
-Version: 0.3.0 (Phase 2 — dataset collection and preparation complete)
+Version: 0.4.0 (Phase 3 — document extraction and clause segmentation complete)
 
 ---
 
@@ -25,16 +25,38 @@ Use **fictional or public** documents only. Verify every result manually.
 
 ## What it does
 
-1. Reads a contract (text-based PDF or UTF-8 `.txt`) and keeps page numbers.
-2. Splits each page into clause-sized text blocks.
-3. Classifies each block as **Termination**, **Liability**, **Indemnification**
-   or *Unclassified*, using TF-IDF vectors and cosine similarity.
-4. Checks the wording against the matching playbook rule with transparent,
+1. Reads a contract (**PDF, DOCX or TXT**), validates it, and keeps real page
+   numbers where the format has them.
+2. Cleans formatting artefacts without touching legal meaning, removing running
+   headers and repairing words hyphenated across line breaks.
+3. Segments the text into clauses using headings (`ARTICLE VII —
+   INDEMNIFICATION`, `6.1 Limitation of Liability`, `(a)`), paragraphs and
+   finally sentences — without cutting conditions apart.
+4. Classifies each clause as **Termination**, **Liability**,
+   **Indemnification** or *Unclassified*, using TF-IDF and cosine similarity.
+5. Checks the wording against the matching playbook rule with transparent,
    readable regular expressions.
-5. Reports each finding with its risk level, plain-English reason, source page
-   and original text.
+6. Reports each finding with its risk level, plain-English reason, section
+   heading, source page and character offsets.
+
+Clauses that continue across a page break stay in one piece and cite both pages.
+Scanned PDFs are detected and reported rather than silently returning nothing.
 
 No LLM, no paid API and no GPU are required.
+
+### Document handling
+
+| Format | Page numbers | Notes |
+|--------|--------------|-------|
+| `.pdf` | ✅ Real | Scanned pages detected; OCR not implemented |
+| `.docx` | ❌ `n/a` | Heading styles and tables read; DOCX stores no page breaks |
+| `.txt` | ❌ `n/a` | UTF-8 |
+
+Page numbers are **never invented** for formats that do not have them.
+Uploads are limited to 10 MB (set `LEGALGUARD_MAX_UPLOAD_MB` to change it),
+validated by magic bytes, processed in memory only, and never sent anywhere.
+
+Full methodology: [docs/document_processing.md](docs/document_processing.md).
 
 ---
 
@@ -83,6 +105,13 @@ LegalGuard_AI_Starter/
 │   ├── classifier.py           # TF-IDF + cosine similarity clause classifier
 │   ├── risk.py                 # Rule-based risk assessment
 │   ├── auditor.py              # Pipeline orchestration (public entry point)
+│   ├── documents/              # Phase 3: document extraction + segmentation
+│   │   ├── models.py           # ExtractedDocument / ExtractedClause
+│   │   ├── validation.py       # Upload format, size and magic-byte checks
+│   │   ├── readers.py          # PDF (PyMuPDF), DOCX (python-docx), TXT
+│   │   ├── cleaning.py         # Artefacts, hyphenation, headers/footers
+│   │   ├── segmentation.py     # Headings, paragraphs, safe sentence splits
+│   │   └── pipeline.py         # Orchestration, page-offset mapping
 │   └── dataset/                # Phase 2: dataset preparation
 │       ├── cuad.py             # Download + parse CUAD v1
 │       ├── mapping.py          # CUAD's 41 categories -> our 4
@@ -102,9 +131,12 @@ LegalGuard_AI_Starter/
 │   └── uploads/                # User uploads (git-ignored, never committed)
 ├── tests/
 │   ├── test_auditor.py         # Phase 1 analysis tests
-│   └── test_dataset.py         # Phase 2 dataset pipeline tests
+│   ├── test_dataset.py         # Phase 2 dataset pipeline tests
+│   ├── test_documents.py       # Phase 3 extraction/segmentation tests
+│   └── document_fixtures.py    # Generates fictional test documents
 ├── docs/
 │   ├── dataset_documentation.md  # Sources, licences, mapping, limitations
+│   ├── document_processing.md    # Extraction + segmentation methodology
 │   ├── dataset_statistics.json   # Generated statistics
 │   └── figures/                  # Generated charts for report/slides
 ├── requirements.txt            # Runtime dependencies
@@ -164,6 +196,12 @@ notice periods survive), category mapping, deduplication, missing values,
 validation, and the contract-level split and leakage checks. Tests that need
 the built dataset skip automatically if it has not been generated yet.
 
+`test_documents.py` covers PDF/DOCX/TXT extraction, multi-page documents,
+empty and corrupted files, scanned-PDF detection, heading recognition, clauses
+crossing page breaks, source-reference accuracy, and preservation of monetary
+amounts, negation and `[*]` redactions. Test documents are generated in memory
+by `document_fixtures.py` — no real contract is committed to this repository.
+
 > These are **functional tests**, not a model evaluation. They confirm the code
 > behaves as documented. No accuracy, precision or recall figure can be derived
 > from them.
@@ -176,10 +214,11 @@ the built dataset skip automatically if it has not been generated yet.
 |------:|------|--------|
 | 1 | Project initialisation, structure, environment, tests | ✅ Complete |
 | 2 | Dataset collection and preparation (CUAD v1) | ✅ Complete |
-| 3 | Plotly visualisations and downloadable reports | ⬜ Not started |
+| 3 | Document extraction and clause segmentation | ✅ Complete |
 | 4 | Semantic models (Sentence Transformers / LegalBERT) | ⬜ Not started |
 | 5 | Evaluation on the test split (precision/recall/F1) | ⬜ Not started |
-| 6 | Azure deployment | ⬜ Not started — **requires approval** |
+| 6 | Plotly dashboard and downloadable reports | ⬜ Not started |
+| 7 | Azure deployment | ⬜ Not started — **requires approval** |
 
 No model has been trained yet, and nothing has been deployed to any cloud
 provider.

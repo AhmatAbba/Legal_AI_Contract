@@ -42,6 +42,36 @@ MAX_CLAUSE_WORDS: int = 90
 
 
 # --------------------------------------------------------------------------
+# Document processing (Phase 3)
+# --------------------------------------------------------------------------
+#: File formats the uploader accepts. Anything else is rejected before parsing.
+SUPPORTED_FORMATS: tuple = ("pdf", "docx", "txt")
+
+#: Maximum accepted upload size. Rejecting oversized files early protects the
+#: server from memory exhaustion. Override with the LEGALGUARD_MAX_UPLOAD_MB
+#: environment variable.
+MAX_UPLOAD_MB: int = 10
+
+#: A page yielding fewer than this many characters is treated as having no
+#: usable text layer - the signature of a scanned/image-only page.
+MIN_CHARS_PER_TEXT_PAGE: int = 20
+
+#: A line repeated on at least this share of pages is treated as a running
+#: header or footer and removed. Requires MIN_PAGES_FOR_HEADER_DETECTION pages.
+HEADER_FOOTER_REPEAT_RATIO: float = 0.6
+
+#: Header/footer detection needs enough pages to be reliable.
+MIN_PAGES_FOR_HEADER_DETECTION: int = 3
+
+#: Number of lines at the top and bottom of a page examined for headers/footers.
+HEADER_FOOTER_LINE_WINDOW: int = 3
+
+#: A detected section longer than this (in words) is divided into smaller
+#: analysis units so that one long article is not reported as a single clause.
+MAX_SECTION_WORDS: int = 120
+
+
+# --------------------------------------------------------------------------
 # Reference phrases used by the TF-IDF classifier
 # --------------------------------------------------------------------------
 # These are hand-written examples of how each clause type is typically worded.

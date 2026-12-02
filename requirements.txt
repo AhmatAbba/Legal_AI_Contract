@@ -10,6 +10,9 @@ streamlit>=1.49,<2
 # PDF text + page-number extraction
 pymupdf>=1.24,<2
 
+# DOCX extraction (Phase 3)
+python-docx>=1.1,<2
+
 # TF-IDF vectorisation and cosine similarity (Phase 1 NLP baseline)
 scikit-learn>=1.5,<2
 

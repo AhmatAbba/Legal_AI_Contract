@@ -13,7 +13,7 @@ from legalguard.config import PLAYBOOK
 from legalguard.extraction import extract_pages, split_clauses
 from legalguard.risk import assess
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "audit",
