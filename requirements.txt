@@ -1,0 +1,23 @@
+# LegalGuard AI - runtime dependencies
+#
+# Version ranges are pinned to a major version (e.g. >=1.40,<2) so that a future
+# breaking release cannot silently break the project before the deadline.
+
+# Web user interface
+# >=1.49 is required for the width="stretch" argument used in app.py.
+streamlit>=1.49,<2
+
+# PDF text + page-number extraction
+pymupdf>=1.24,<2
+
+# TF-IDF vectorisation and cosine similarity (Phase 1 NLP baseline)
+scikit-learn>=1.5,<2
+
+# Tabular handling of the audit findings
+pandas>=2.1,<4
+
+# Interactive charts (used from Phase 3 onwards)
+plotly>=5.20,<7
+
+# NOTE: sentence-transformers / LegalBERT are intentionally NOT installed yet.
+# They pull in PyTorch (~2 GB) and belong to the Phase 4 "advanced NLP" step.

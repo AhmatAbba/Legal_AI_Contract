@@ -1,0 +1,7 @@
+# LegalGuard AI - development/testing dependencies.
+# Install with:  python -m pip install -r requirements-dev.txt
+
+-r requirements.txt
+
+# Test runner used by the assignment
+pytest>=8.0,<9

@@ -1,0 +1,9 @@
+# Normalise line endings so the repo stays consistent across Windows/Linux
+# (the Azure deployment target in a later phase runs Linux).
+* text=auto eol=lf
+
+# Binary files must never be converted.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.ico binary

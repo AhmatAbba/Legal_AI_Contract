@@ -65,7 +65,9 @@ temp/
 # --------------------------------------------------------------------------
 # Editors and operating systems
 # --------------------------------------------------------------------------
-.vscode/
+# Note: use ".vscode/*" and not ".vscode/" here - Git cannot re-include a file
+# with "!" if its parent *directory* has been excluded.
+.vscode/*
 !.vscode/settings.json
 .idea/
 *.swp
