@@ -1,0 +1,74 @@
+# --------------------------------------------------------------------------
+# Virtual environments
+# --------------------------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+
+# --------------------------------------------------------------------------
+# Python caches and build artefacts
+# --------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# --------------------------------------------------------------------------
+# Testing and coverage
+# --------------------------------------------------------------------------
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+
+# --------------------------------------------------------------------------
+# Secrets and credentials - NEVER commit these
+# --------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets.toml
+.streamlit/secrets.toml
+azure.json
+*.publishsettings
+
+# --------------------------------------------------------------------------
+# Uploaded and generated contracts (may contain confidential data)
+# --------------------------------------------------------------------------
+data/uploads/*
+!data/uploads/.gitkeep
+data/output/
+*.generated.pdf
+
+# Only the fictional sample contracts in data/samples/ are tracked.
+
+# --------------------------------------------------------------------------
+# Logs and temporary files
+# --------------------------------------------------------------------------
+*.log
+install.log
+tmp/
+temp/
+*.tmp
+*.bak
+
+# --------------------------------------------------------------------------
+# Editors and operating systems
+# --------------------------------------------------------------------------
+.vscode/
+!.vscode/settings.json
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
