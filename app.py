@@ -1,230 +1,208 @@
-"""Streamlit user interface for LegalGuard AI.
-
-Run with:  python -m streamlit run app.py
-
-This file contains presentation logic only. Document extraction lives in
-:mod:`legalguard.documents` and the analysis in :mod:`legalguard.auditor`,
-which keeps the interface easy to change and the core logic easy to test.
-
-Privacy: uploaded contracts are held in memory for the duration of the
-request only. Nothing is written to disk and nothing is sent to any external
-service.
-"""
-
+"""LegalGuard AI dashboard. Run: python -m streamlit run app.py."""
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
-
+import hashlib
+import json
 import pandas as pd
+import plotly.express as px
 import streamlit as st
 
 from legalguard import __version__
-from legalguard.auditor import audit_document
-from legalguard.config import (
-    MAX_UPLOAD_MB,
-    PLAYBOOK,
-    RISK_LEVELS,
-    SAMPLE_CONTRACT,
-    SUPPORTED_FORMATS,
-)
-from legalguard.documents import (
-    DocumentExtractionError,
-    DocumentValidationError,
-    ExtractedDocument,
-    process_document,
-)
+from legalguard.auditor import audit_document_trained
+from legalguard.config import PLAYBOOK, SAMPLE_CONTRACT, SUPPORTED_FORMATS, PROJECT_ROOT
+from legalguard.dashboard import RISKS, TARGETS, filter_findings, matching_types, safe_csv, target_counts
+from legalguard.documents import DocumentExtractionError, DocumentValidationError, process_document
 from legalguard.documents.validation import max_upload_bytes
+from legalguard.playbook import VERSION
+from legalguard.ui_style import BRAND, CSS, EMPTY, HERO, card, section
 
-# --------------------------------------------------------------------------
-# Page setup
-# --------------------------------------------------------------------------
 st.set_page_config(page_title="LegalGuard AI", page_icon="⚖️", layout="wide")
+COLORS = {"High": "#B42335", "Review": "#B7791F", "Low": "#237B61", "Not assessed": "#8795A8"}
 
-st.title("⚖️ LegalGuard AI")
-st.subheader("Contract clause & risk auditor")
-st.caption(f"Educational prototype v{__version__} | English-language commercial contracts")
-st.info(
-    "Flags deviations from an illustrative playbook, not legal violations. "
-    "Use fictional or public documents only; verify every result manually."
-)
+st.markdown(CSS, unsafe_allow_html=True)
+st.markdown(HERO, unsafe_allow_html=True)
+st.caption(f"Project 12 · NLP information extraction · Prototype v{__version__} · Playbook v{VERSION}")
+st.info("Educational screening of English-language commercial contracts. Findings indicate possible deviations from an illustrative playbook, not legal violations or legal advice. Use fictional or public documents.")
 
 with st.sidebar:
-    st.header("Example review playbook")
-    for clause_type, rule in PLAYBOOK.items():
-        st.markdown(f"**{clause_type}**")
+    st.markdown(BRAND, unsafe_allow_html=True)
+    st.header("Review playbook")
+    st.caption(f"Illustrative commercial policy · v{VERSION}")
+    for category, rule in PLAYBOOK.items():
+        st.markdown(f"**{category}**")
         st.write(rule)
-    st.caption(
-        "Similarity is a text-matching score, not a calibrated confidence "
-        "or risk probability."
-    )
-
     st.divider()
-    st.header("Upload rules")
-    st.write("Accepted formats: " + ", ".join(f"`.{f}`" for f in SUPPORTED_FORMATS))
-    st.write(f"Maximum size: {max_upload_bytes() // 1024 // 1024} MB")
-    st.caption(
-        "Documents are processed in memory only. Nothing is stored on disk "
-        "and nothing is sent to an external service."
-    )
+    st.caption("TF-IDF + Logistic Regression, with linguistic candidate rules. The model score is not a calibrated probability of correctness or risk. Below 60%, classification abstains (provisional threshold). Indemnification requires human verification.")
+    st.caption(f"PDF, DOCX, TXT · Maximum {max_upload_bytes() // 1024**2} MB · Scanned PDFs are not supported.")
+    st.caption("Documents are processed in the app's server memory, not sent to an external model. Results remain in this browser session until cleared or replaced.")
+    clear = st.button("Clear analysis", use_container_width=True)
 
+if clear:
+    st.session_state.pop("audit_result", None)
+    st.session_state["upload_generation"] = st.session_state.get("upload_generation", 0) + 1
 
-# --------------------------------------------------------------------------
-# Document selection
-# --------------------------------------------------------------------------
-def load_document() -> Optional[Tuple[bytes, str]]:
-    """Return the ``(bytes, filename)`` of the contract the user chose.
-
-    Returns ``None`` when nothing has been selected yet, so the caller can stop.
-    """
-    uploaded = st.file_uploader(
-        f"Upload a contract ({', '.join('.' + f for f in SUPPORTED_FORMATS)})",
-        type=list(SUPPORTED_FORMATS),
-        help=f"Text-based documents only. Maximum {MAX_UPLOAD_MB} MB. "
-             "Scanned PDFs cannot be read because OCR is not implemented.",
-    )
-    use_demo = st.checkbox("Use the fictional sample contract", value=uploaded is None)
-
-    if use_demo:
-        return SAMPLE_CONTRACT.read_bytes(), SAMPLE_CONTRACT.name
-    if uploaded is not None:
-        return uploaded.getvalue(), uploaded.name
-    return None
-
-
-def show_document_information(document: ExtractedDocument) -> None:
-    """Display the extraction summary and any warnings."""
-    st.subheader("Document information")
-
-    summary = document.summary()
-    col_a, col_b, col_c, col_d = st.columns(4)
-    col_a.metric("Format", summary["Format"])
-    col_b.metric("Pages", summary["Pages"])
-    col_c.metric("Words", f"{summary['Words']:,}")
-    col_d.metric("Clauses extracted", summary["Clauses extracted"])
-
-    details = {
-        "Characters": f"{summary['Characters']:,}",
-        "Clauses crossing a page break": summary["Clauses crossing pages"],
-        "Pages without a text layer": summary["Pages without text layer"],
-    }
-    st.caption(" · ".join(f"{key}: {value}" for key, value in details.items()))
-
-    if document.page_count is None:
-        st.caption(
-            "ℹ️ This format does not record page boundaries, so page "
-            "references show as 'n/a'. Page numbers are never invented."
+st.markdown(section("01", "Select a contract"), unsafe_allow_html=True)
+with st.container(border=True):
+    upload_col, sample_col = st.columns([1.6, 1])
+    with upload_col:
+        uploaded = st.file_uploader(
+            "Upload your own PDF, DOCX or TXT contract",
+            type=list(SUPPORTED_FORMATS),
+            key=f"contract_{st.session_state.get('upload_generation', 0)}",
+            help=f"Text-based files only; application limit {max_upload_bytes() // 1024**2} MB. Scanned PDFs require OCR.",
         )
+        st.caption("Uploaded files take priority. Remove the file to use a sample instead.")
+    with sample_col:
+        st.markdown("**Try a demonstration**")
+        st.caption("Explore a fictional contract containing all three target clause categories.")
+        source = st.selectbox("Or try a fictional sample", ["No sample", "High-risk demo (all three types)", "Original sample contract"], key=f"sample_{st.session_state.get('upload_generation', 0)}")
+data = None
+filename = ""
+if uploaded is not None:
+    filename = uploaded.name
+    data = uploaded.getvalue()
+    if len(data) > max_upload_bytes():
+        st.session_state.pop("audit_result", None)
+        st.error(f"File exceeds the {max_upload_bytes() // 1024**2} MB application limit.")
+        st.stop()
+elif source != "No sample":
+    path = SAMPLE_CONTRACT if source == "Original sample contract" else SAMPLE_CONTRACT.parent / "three_clause_demo.txt"
+    if path.exists():
+        data, filename = path.read_bytes(), path.name
+    else:
+        st.error("The sample file is missing. Reapply the dashboard update.")
 
-    for warning in document.warnings:
-        st.warning(warning)
-
-
-def show_text_preview(document: ExtractedDocument) -> None:
-    """Show the beginning of the extracted text so the user can sanity-check it."""
-    with st.expander("Extracted text preview (first 3,000 characters)"):
-        preview = document.full_text[:3000]
-        if len(document.full_text) > 3000:
-            preview += "\n\n[... truncated ...]"
-        st.text(preview or "(no text extracted)")
-
-
-def show_clause_preview(document: ExtractedDocument) -> None:
-    """Show the segmented clauses with their source references."""
-    with st.expander(f"Clause preview table ({document.clause_count} clauses)"):
-        rows = [
-            {
-                "Clause ID": clause.clause_id,
-                "Page": clause.page_label,
-                "Section": clause.heading,
-                "Words": clause.word_count,
-                "Text": clause.normalized_text,
-                "Warnings": " ".join(clause.extraction_warnings),
-            }
-            for clause in document.clauses
-        ]
-        if rows:
-            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-        else:
-            st.write("No clauses were extracted.")
-
-
-# --------------------------------------------------------------------------
-# Main flow
-# --------------------------------------------------------------------------
-selection = load_document()
-if selection is None:
+if data is None:
+    st.session_state.pop("audit_result", None)
+    st.markdown(EMPTY, unsafe_allow_html=True)
+    st.stop()
+key = hashlib.sha256(data).hexdigest() + ":" + filename
+saved = st.session_state.get("audit_result")
+if saved and saved["key"] != key:
+    st.session_state.pop("audit_result", None)
+    saved = None
+st.caption(f"Selected: {filename} · {len(data)/1024:.1f} KB")
+if st.button("Analyze contract", type="primary", use_container_width=True):
+    st.session_state.pop("audit_result", None)
+    try:
+        with st.spinner("Extracting clauses and comparing with the playbook..."):
+            document = process_document(data, filename)
+            if not document.has_text_layer or not document.clauses:
+                st.error("No usable text or clauses extracted. No risk conclusion can be drawn.")
+                st.stop()
+            findings = audit_document_trained(document)
+            if not findings:
+                st.warning("No findings available. This does not establish safety.")
+                st.stop()
+            saved = {"key": key, "document": document, "findings": findings}
+            st.session_state["audit_result"] = saved
+    except (DocumentValidationError, DocumentExtractionError) as error:
+        st.error(f"Document processing failed: {error}")
+        st.stop()
+    except FileNotFoundError:
+        st.error("Trained model missing. Run scripts/train_baseline.py first.")
+        st.stop()
+    except Exception:
+        st.error("Analysis failed. Verify local dependencies and model artifact.")
+        st.stop()
+if not saved:
+    st.caption("Choose the high-risk demo and click Analyze contract to test all three required clause categories.")
     st.stop()
 
-data, filename = selection
+document = saved["document"]
+findings = saved["findings"]
+df = pd.DataFrame(findings)
+counts = df["Risk"].value_counts().reindex(RISKS, fill_value=0)
 
-if st.button("Analyze contract", type="primary"):
-    # --- Extraction -------------------------------------------------------
-    try:
-        document = process_document(data, filename)
-    except DocumentValidationError as error:
-        st.error(f"The file was rejected: {error}")
-        st.stop()
-    except DocumentExtractionError as error:
-        st.error(f"The document could not be read: {error}")
-        st.stop()
-    except Exception as error:  # Last resort: never show a stack trace.
-        st.error(f"Unexpected problem while processing the document: {error}")
-        st.stop()
+st.divider()
+st.markdown(section("02", "Analysis overview"), unsafe_allow_html=True)
+for warning in document.warnings:
+    st.warning(warning)
+summary = document.summary()
+cols = st.columns(4)
+for col, label, value in zip(cols, ["File format", "Pages", "Words", "Clauses extracted"], [summary["Format"], summary["Pages"], f"{summary['Words']:,}", len(df)]):
+    col.markdown(card(label, value, accent="#245B85"), unsafe_allow_html=True)
+cols = st.columns(4)
+for col, risk in zip(cols, RISKS):
+    notes = {"High": "Potential deviation", "Review": "Needs human review", "Low": "Matches example policy", "Not assessed": "Outside scope"}
+    col.markdown(card(risk, int(counts[risk]), notes[risk], COLORS[risk]), unsafe_allow_html=True)
+if counts["High"]:
+    st.error(f"{counts['High']} clause(s) flagged as high deviation risk. Review the original wording and evidence.")
+else:
+    st.info("No high-risk flags were generated. This does not establish the contract is safe.")
 
-    show_document_information(document)
-
-    if not document.has_text_layer:
-        st.error(
-            "No readable text could be extracted, so no clause or risk "
-            "conclusion can be drawn from this document."
-        )
-        st.stop()
-
-    show_text_preview(document)
-    show_clause_preview(document)
-
-    # --- Analysis (unchanged classification and risk rules) ---------------
-    findings = audit_document(document)
-    if not findings:
-        st.warning("No usable text blocks found. No risk conclusion can be drawn.")
-        st.stop()
-
-    df = pd.DataFrame(findings)
-    counts = df["Risk"].value_counts().reindex(RISK_LEVELS, fill_value=0)
-
-    st.subheader("Risk summary")
-    col_a, col_b, col_c, col_d = st.columns(4)
-    col_a.metric("Clauses analysed", len(df))
-    col_b.metric("High risk", int(counts["High"]))
-    col_c.metric("Needs review", int(counts["Review"]))
-    col_d.metric("Low risk flags", int(counts["Low"]))
-
-    st.bar_chart(counts.rename("Count"))
-
-    missing = set(PLAYBOOK) - set(df["Clause type"])
+chart_left, chart_right = st.columns([1, 1])
+with chart_left, st.container(border=True):
+    st.subheader("Risk distribution")
+    chart_data = counts.rename_axis("Risk").reset_index(name="Clauses")
+    fig = px.pie(chart_data, names="Risk", values="Clauses", color="Risk", color_discrete_map=COLORS, hole=.55)
+    fig.update_traces(textposition="inside", textinfo="percent", sort=False, marker=dict(line=dict(color="#FFFFFF", width=2)))
+    fig.update_layout(height=300, margin=dict(l=10,r=10,t=10,b=36), legend=dict(orientation="h", y=-.12), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color="#334D62"), annotations=[dict(text=f"<b>{len(df)}</b><br>clauses", x=.5, y=.5, showarrow=False, font=dict(size=18, color="#10273B"))])
+    st.plotly_chart(fig, use_container_width=True)
+with chart_right, st.container(border=True):
+    st.subheader("Target clause coverage")
+    coverage = target_counts(df)
+    chart_data = pd.DataFrame({"Category": list(coverage), "Candidates": list(coverage.values())})
+    fig = px.bar(chart_data, x="Candidates", y="Category", orientation="h", text="Candidates", color_discrete_sequence=["#245B85"])
+    fig.update_traces(marker_color="#087D78", textposition="outside", cliponaxis=False)
+    fig.update_layout(height=300, margin=dict(l=10,r=25,t=10,b=10), yaxis_title=None, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color="#334D62"), xaxis=dict(dtick=1 if max(coverage.values()) < 10 else None, gridcolor="#E3EAF0", range=[0, max(1, max(coverage.values()) * 1.22)]))
+    st.plotly_chart(fig, use_container_width=True)
+    st.caption("Counts include model predictions and linguistic candidates; one clause may match multiple categories.")
+    missing = [kind for kind, n in coverage.items() if not n]
     if missing:
-        st.warning(
-            "Target clauses not detected: "
-            + ", ".join(sorted(missing))
-            + ". This does not prove they are absent."
-        )
+        st.warning("No candidates detected for: " + ", ".join(missing) + ". Absence is not established.")
 
-    st.subheader("Evidence and risk findings")
-    st.dataframe(df, hide_index=True, width="stretch")
+st.divider()
+st.markdown(section("03", "Findings and supporting evidence"), unsafe_allow_html=True)
+options = sorted(set().union(*(matching_types(row) for row in findings)))
+filter_key = key[:24] + str(st.session_state.get("upload_generation", 0))
+left, right = st.columns(2)
+with left:
+    risks = st.multiselect("Risk levels", RISKS, default=list(RISKS), key="risks_" + filter_key)
+with right:
+    categories = st.multiselect("Predicted or candidate clause types", options, default=options, key="types_" + filter_key)
+search = st.text_input("Search clause wording, evidence or rule ID", key="search_" + filter_key)
+filtered = filter_findings(df, risks, categories, search)
+st.caption(f"Showing {len(filtered)} of {len(df)} clauses")
+columns = ["Clause ID", "Page", "Section", "Clause type", "Candidate types", "Risk", "Model score (%)", "Rule IDs", "Reason"]
+st.dataframe(filtered[columns], hide_index=True, use_container_width=True, column_config={"Model score (%)": st.column_config.ProgressColumn("Model score (%)", min_value=0, max_value=100, format="%.1f%%"), "Reason": st.column_config.TextColumn("Reason", width="large"), "Rule IDs": st.column_config.TextColumn("Rule IDs", width="medium")})
+left, right = st.columns(2)
+left.download_button("Download full findings (CSV)", safe_csv(df), "legalguard_findings.csv", "text/csv", on_click="ignore")
+right.download_button("Download filtered findings (CSV)", safe_csv(filtered), "legalguard_filtered.csv", "text/csv", on_click="ignore")
+for row in filtered.to_dict("records"):
+    with st.expander(f"{row['Risk']} · {row['Clause ID']} · {row['Clause type']} · Page {row['Page']}"):
+        st.text(row["Original text"])
+        st.write(f"Model prediction: {row['Model prediction']} | Score: {row['Model score (%)']}%")
+        st.write(f"Candidate types: {row['Candidate types'] or 'None'}")
+        if row["Indemnification candidate"]:
+            st.warning("Potential indemnification wording: " + row["Evidence"])
+        st.write("Finding: " + row["Reason"])
+        st.write("Playbook: " + row["Playbook"])
+        st.write("Rule IDs: " + (row["Rule IDs"] or "Not applicable"))
+        st.text("Rule evidence: " + (row["Rule evidence"] or "No decisive wording detected"))
+        st.write("Suggested review: " + row["Suggested review"])
+        if row["Warnings"]:
+            st.warning(row["Warnings"])
 
-    for finding in findings:
-        header = (
-            f"{finding['Risk']} | {finding['Clause type']} | "
-            f"Page {finding['Page']} | {finding['Section']}"
-        )
-        with st.expander(header):
-            st.write(finding["Original text"])
-            st.write("Finding: " + finding["Reason"])
-            st.write("Playbook: " + finding["Playbook"])
-            if finding["Warnings"]:
-                st.warning(finding["Warnings"])
+with st.expander("Document extraction and source preview"):
+    st.caption("Page numbers are not invented for TXT or DOCX documents.")
+    st.text(document.full_text[:3000])
+    st.dataframe(pd.DataFrame([{"Clause ID": c.clause_id, "Page": c.page_label, "Section": c.heading, "Text": c.normalized_text} for c in document.clauses]), hide_index=True, use_container_width=True)
 
-    st.caption(
-        "Low flags do not establish that a contract is safe. The prototype may "
-        "miss clauses or exceptions, and cannot read scanned documents."
-    )
+with st.expander("Model evaluation and limitations"):
+    metrics_path = PROJECT_ROOT / "docs" / "final_evaluation_results.json"
+    if metrics_path.exists():
+        try:
+            metrics = json.loads(metrics_path.read_text(encoding="utf-8-sig"))
+            a, b, c = st.columns(3)
+            a.metric("Test accuracy", f"{metrics['accuracy']:.2%}")
+            b.metric("Real-category macro F1", f"{metrics['macro_f1_real_categories']:.2%}")
+            c.metric("Real test examples", metrics["real_test_examples"])
+            st.write("Synthetic indemnification test:", metrics.get("synthetic_indemnification", {}))
+        except (OSError, ValueError, KeyError, TypeError):
+            st.warning("Evaluation metrics could not be loaded.")
+    else:
+        st.caption("Run scripts/evaluate_final.py to generate measured classifier metrics.")
+    st.caption("Metrics refer to the original trained classifier on held-out annotated spans, not the hybrid auditor or legal risk accuracy. The hybrid rules still require independent real-world evaluation.")
+
+st.caption("LegalGuard AI · Educational prototype · Human review required for all legal decisions.")

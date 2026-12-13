@@ -88,3 +88,25 @@ temp/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+
+# Temporary and backup files
+*.bak
+*.zip
+integration_source.txt
+
+# Unnecessary model for deployment
+models/semantic_model.joblib
+
+# Keep the selected production model
+!models/
+!models/baseline_model.joblib
+
+# Sensitive information
+.env
+.streamlit/secrets.toml
+
+# Private documents and datasets
+data/uploads/
+data/raw/
+data/processed/

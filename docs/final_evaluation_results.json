@@ -1,0 +1,16 @@
+{
+    "selected_model": "TF-IDF + Logistic Regression",
+    "real_test_examples": 1117,
+    "accuracy": 0.9507609668755596,
+    "macro_f1_real_categories": 0.8829234201804396,
+    "weighted_f1": 0.9525843918597959,
+    "majority_baseline_accuracy": 0.8343777976723367,
+    "majority_baseline_macro_f1": 0.3032373515536034,
+    "inference_time_seconds": 0.12797529995441437,
+    "model_size_mb": 1.3953514099121094,
+    "false_indemnification_predictions": 0,
+    "synthetic_indemnification": {
+        "examples": 5,
+        "accuracy": 0.0
+    }
+}

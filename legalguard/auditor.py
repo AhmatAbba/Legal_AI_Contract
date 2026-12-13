@@ -17,6 +17,7 @@ from legalguard.classifier import classify
 from legalguard.config import PLAYBOOK
 from legalguard.extraction import Page, split_clauses
 from legalguard.risk import assess
+from legalguard.playbook import assess_rule, candidate_types, VERSION
 
 if TYPE_CHECKING:  # Import only for type checkers, to avoid a circular import.
     from legalguard.documents.models import ExtractedDocument
@@ -125,4 +126,65 @@ def audit_document(document: "ExtractedDocument") -> List[Finding]:
             }
         )
 
+    return findings
+
+
+def audit_document_trained(document: "ExtractedDocument") -> List[Finding]:
+    """Audit using the trained classifier and explicit candidate review flags.
+
+    The legacy audit API stays available for reproducibility. Model errors
+    propagate to the caller instead of silently switching classifiers.
+    """
+    from legalguard.ml_inference import classify_clause, load_model
+
+    load_model()  # Fail visibly before analysis if the model is unavailable.
+    findings: List[Finding] = []
+    for clause in document.clauses:
+        text = clause.normalized_text
+        result = classify_clause(text)
+        kind = result["category"]
+        candidate = result["indemnification_candidate"]
+        evidence = result["evidence"]
+        risk, reason = "Review", "Classification needs manual verification."
+        rules = [kind] if kind in PLAYBOOK else []
+        cues = candidate_types(text)
+        if candidate and "Indemnification" not in cues:
+            cues.append("Indemnification")
+        for cue in cues:
+            if cue not in rules:
+                rules.append(cue)
+        assessments = [(k, assess_rule(k, text)) for k in rules]
+        if assessments:
+            chosen_kind, chosen = max(assessments, key=lambda entry: {"Low": 0, "Review": 1, "High": 2}[entry[1].level])
+            risk = chosen.level
+            reason = " | ".join(f"{k}: {finding.reason}" for k, finding in assessments)
+            if risk == "Low" and (result["requires_review"] or clause.extraction_warnings or any(k != kind for k in rules)):
+                risk = "Review"
+                reason += " Classification or extraction requires verification."
+        elif kind == "Other" and not result["requires_review"] and not clause.extraction_warnings:
+            risk, reason = "Not assessed", "Outside the three target categories; not a safety finding."
+        if result["requires_review"]:
+            reason += " " + result["reason"]
+        findings.append({
+            "Clause ID": clause.clause_id,
+            "Page": clause.page_label,
+            "Section": clause.heading,
+            "Clause type": kind,
+            "Model prediction": result.get("model_prediction", kind),
+            "Model score (%)": result["confidence"],
+            "Alternative category": result.get("alternative_category", "n/a"),
+            "Alternative score (%)": result.get("alternative_score"),
+            "Indemnification candidate": candidate,
+            "Evidence": "; ".join(evidence),
+            "Risk": risk,
+            "Candidate types": ", ".join(cues),
+            "Rule IDs": ", ".join(f.rule_id for _, f in assessments),
+            "Rule evidence": " | ".join(f"{f.rule_id}: {f.evidence}" for _, f in assessments if f.evidence),
+            "Suggested review": " | ".join(dict.fromkeys(f.action for _, f in assessments)) or "Inspect manually if relevant.",
+            "Playbook version": VERSION,
+            "Original text": clause.original_text,
+            "Reason": reason,
+            "Playbook": " | ".join(f"{k}: {PLAYBOOK[k]}" for k in rules) or "Manual review / outside scope",
+            "Warnings": " ".join(clause.extraction_warnings),
+        })
     return findings

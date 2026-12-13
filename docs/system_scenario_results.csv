@@ -1,0 +1,22 @@
+case_id,format,expected_category,expected_risk,actual_risk,candidate_detected,evidence_ok,location_ok,passed,model_prediction,rule_ids,text
+T01,txt,Termination,High,High,True,True,True,True,Termination,TERM-03,The distributor may cancel this agreement without giving notice to the manufacturer.
+T02,pdf,Termination,High,High,True,True,True,True,Termination,TERM-04,Either party may terminate this agreement on 14 days written notice.
+T03,docx,Termination,High,High,True,True,True,True,Termination,TERM-04,The purchaser may end this agreement by termination upon notice of 7 days.
+T04,txt,Termination,Review,Review,True,True,True,True,Termination,TERM-02,The customer may terminate without notice if the supplier is in breach.
+T05,pdf,Termination,Review,Review,True,True,True,True,Termination,TERM-01,Either party may terminate upon 30 days written notice unless otherwise specified in Schedule A.
+T06,docx,Termination,Low or Review,Low,True,True,True,True,Termination,TERM-05,Either party may terminate this commercial agreement upon 45 days written notice.
+L01,txt,Liability,High,High,True,True,True,True,Indemnification,LIAB-03,The service provider shall accept unlimited liability for losses arising from its services.
+L02,pdf,Liability,High,High,True,True,True,True,Liability,LIAB-03,The aggregate liability shall be uncapped under this agreement.
+L03,docx,Liability,High,High,True,True,True,True,Liability,LIAB-03,There is no financial cap on liability arising from performance of the services.
+L04,txt,Liability,Review,Review,True,True,True,True,Liability,LIAB-01,The supplier liability is limited to [*] for each claim.
+L05,pdf,Liability,Review,Review,True,True,True,True,Liability,LIAB-01,The aggregate liability is capped at USD 25000 except for fraud.
+L06,docx,Liability,Low or Review,Low,True,True,True,True,Liability,LIAB-04,The total liability of each party shall not exceed USD 75000.
+I01,txt,Indemnification,High,High,True,True,True,True,Indemnification,IND-03,The contractor shall hold the purchaser harmless against any and all losses.
+I02,pdf,Indemnification,High,High,True,True,True,True,Indemnification,IND-03,The vendor shall indemnify the buyer for damages regardless of negligence.
+I03,docx,Indemnification,High,High,True,True,True,True,Indemnification,IND-03,The consultant shall indemnify the client against all claims of any kind.
+I04,txt,Indemnification,Review,Review,True,True,True,True,Indemnification,IND-01,The distributor shall indemnify the retailer pursuant to the indemnification obligations as defined in Section 12.
+I05,pdf,Indemnification,Review,Review,True,True,True,True,Indemnification,IND-02,The supplier shall not indemnify the buyer for any and all losses.
+I06,docx,Indemnification,Low or Review,Review,True,True,True,True,Indemnification,IND-04,Both parties shall indemnify the other for third-party claims resulting from its own negligence.
+O01,txt,Other,Not assessed or Review,Not assessed,True,True,True,True,Other,,The purchaser must pay invoices by bank transfer within twenty calendar days.
+O02,pdf,Other,Not assessed or Review,Not assessed,True,True,True,True,Other,,The goods shall be packed in recyclable cardboard and delivered to the designated warehouse.
+O03,docx,Other,Not assessed or Review,Not assessed,True,True,True,True,Other,,The parties will meet quarterly to discuss service performance and operational matters.

@@ -1,0 +1,31 @@
+{
+  "scope": "Authored fictional scenarios; not real-world legal accuracy",
+  "total": 21,
+  "passed": 21,
+  "high_cases": 9,
+  "high_passed": 9,
+  "formats": {
+    "txt": 7,
+    "pdf": 7,
+    "docx": 7
+  },
+  "by_category": {
+    "Termination": {
+      "total": 6,
+      "passed": 6
+    },
+    "Liability": {
+      "total": 6,
+      "passed": 6
+    },
+    "Indemnification": {
+      "total": 6,
+      "passed": 6
+    },
+    "Other": {
+      "total": 3,
+      "passed": 3
+    }
+  },
+  "failed_cases": []
+}
